@@ -152,15 +152,8 @@ export default function Skills() {
   );
 
   const totalSkills = useMemo(
-    () =>
-      allSkills.reduce((count, skill) => {
-        const level = skillLevels[skill.id];
-        if (level && level !== "notInterested") {
-          return count + 1;
-        }
-        return count;
-      }, 0),
-    [allSkills, skillLevels],
+    () => allSkills.length,
+    [allSkills],
   );
 
   return (
