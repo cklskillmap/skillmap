@@ -1,52 +1,71 @@
-import { useEffect, useState } from 'react';
-import { User, Session } from '@supabase/supabase-js';
-import { supabase } from '@/integrations/supabase/client';
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import type { Session, User } from "@supabase/supabase-js";
 
-export function useAuth() {
+import { authService } from "@/services";
+
+interface IAuthContext {
+  user: User | null;
+  session: Session | null;
+  loading: boolean;
+  signInWithGoogle: () => Promise<{ error: Error | null }>;
+  signOut: () => Promise<{ error: Error | null }>;
+}
+
+const AuthContext = createContext<IAuthContext | undefined>(undefined);
+
+export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [session, setSession] = useState<Session | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    // Set up auth state listener FIRST
-    const { data: { subscription } } = supabase.auth.onAuthStateChange(
-      (event, session) => {
-        setSession(session);
-        setUser(session?.user ?? null);
-        setLoading(false);
-      }
-    );
+    let isMounted = true;
 
-    // THEN check for existing session
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      setSession(session);
-      setUser(session?.user ?? null);
+    const {
+      data: { subscription },
+    } = authService.onAuthStateChange((state) => {
+      if (!isMounted) return;
+      setSession(state.session);
+      setUser(state.user);
       setLoading(false);
     });
 
-    return () => subscription.unsubscribe();
+    authService
+      .getSession()
+      .then((state) => {
+        if (!isMounted) return;
+        setSession(state.session);
+        setUser(state.user);
+        setLoading(false);
+      })
+      .catch(() => {
+        if (!isMounted) return;
+        setLoading(false);
+      });
+
+    return () => {
+      isMounted = false;
+      subscription?.unsubscribe();
+    };
   }, []);
 
-  const signInWithGoogle = async () => {
-    const { error } = await supabase.auth.signInWithOAuth({
-      provider: 'google',
-      options: {
-        redirectTo: `${window.location.origin}/dashboard`,
-      },
-    });
-    return { error };
-  };
+  const signInWithGoogle = useCallback(() => authService.signInWithGoogle(), []);
+  const signOut = useCallback(() => authService.signOut(), []);
 
-  const signOut = async () => {
-    const { error } = await supabase.auth.signOut();
-    return { error };
-  };
+  const value = useMemo<IAuthContext>(
+    () => ({ user, session, loading, signInWithGoogle, signOut }),
+    [loading, session, signInWithGoogle, signOut, user],
+  );
 
-  return {
-    user,
-    session,
-    loading,
-    signInWithGoogle,
-    signOut,
-  };
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+}
+
+export function useAuth() {
+  const context = useContext(AuthContext);
+
+  if (!context) {
+    throw new Error("useAuth must be used within an AuthProvider");
+  }
+
+  return context;
 }

@@ -1,20 +1,20 @@
-import { Badge } from '@/components/ui/badge';
-import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { mockUser } from '@/data/mockUser';
-import { technologies } from '@/data/technologies';
-import { Trophy, Zap, Target, Flame } from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from "react-router-dom";
+import { Flame, Target, Trophy, Zap } from "lucide-react";
+
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/atoms/ui/Avatar";
+import { Badge } from "@/components/atoms/ui/Badge";
+import { MOCK_USER, TECHNOLOGIES } from "@/constants";
 
 export default function Dashboard() {
   const navigate = useNavigate();
   
-  const expertSkills = mockUser.skills.filter(s => s.level === 'expert').length;
-  const goodSkills = mockUser.skills.filter(s => s.level === 'good').length;
+  const expertSkills = MOCK_USER.skills.filter((s) => s.level === "expert").length;
+  const goodSkills = MOCK_USER.skills.filter((s) => s.level === "good").length;
   const totalMastered = expertSkills + goodSkills;
-  const xpProgress = Math.round((totalMastered / technologies.length) * 100);
+  const xpProgress = Math.round((totalMastered / TECHNOLOGIES.length) * 100);
   const level = Math.floor(xpProgress / 10) + 1;
   
-  const unlockedAchievements = mockUser.achievements.filter(a => a.unlocked);
+  const unlockedAchievements = MOCK_USER.achievements.filter((a) => a.unlocked);
 
   return (
     <div className="space-y-8 animate-fade-in">
@@ -23,8 +23,8 @@ export default function Dashboard() {
         <div className="flex items-center gap-6">
           <div className="relative">
             <Avatar className="h-20 w-20 border-2 border-primary/50 shadow-glow">
-              <AvatarImage src={mockUser.avatar} alt={mockUser.name} />
-              <AvatarFallback>{mockUser.name.charAt(0)}</AvatarFallback>
+              <AvatarImage src={MOCK_USER.avatar} alt={MOCK_USER.name} />
+              <AvatarFallback>{MOCK_USER.name.charAt(0)}</AvatarFallback>
             </Avatar>
             <div className="absolute -bottom-2 -right-2 w-8 h-8 rounded-full bg-primary flex items-center justify-center text-sm font-bold shadow-glow">
               {level}
@@ -33,10 +33,10 @@ export default function Dashboard() {
           
           <div className="flex-1">
             <div className="flex items-center gap-3 mb-1">
-              <h1 className="text-2xl font-bold">{mockUser.name}</h1>
+              <h1 className="text-2xl font-bold">{MOCK_USER.name}</h1>
               <Badge variant="achievement" className="text-xs">
                 <Trophy className="w-3 h-3 mr-1" />
-                {mockUser.title}
+                {MOCK_USER.title}
               </Badge>
             </div>
             
@@ -91,7 +91,7 @@ export default function Dashboard() {
           Achievements
         </h2>
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
-          {mockUser.achievements.map((achievement, index) => (
+          {MOCK_USER.achievements.map((achievement, index) => (
             <div
               key={achievement.id}
               className={`achievement-card ${achievement.unlocked ? 'unlocked' : 'opacity-40'}`}

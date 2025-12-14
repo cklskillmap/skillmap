@@ -1,17 +1,18 @@
-import { useState } from 'react';
-import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
+import { useState } from "react";
+import { Search, Sparkles, Zap } from "lucide-react";
+
+import { Badge } from "@/components/atoms/ui/Badge";
+import { Button } from "@/components/atoms/ui/Button";
 import { 
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from '@/components/ui/select';
-import { technologies, SkillLevel, skillLevelLabels, skillLevelColors, Technology } from '@/data/technologies';
-import { mockUser } from '@/data/mockUser';
-import { Sparkles, Search, Zap } from 'lucide-react';
-import { Input } from '@/components/ui/input';
+} from "@/components/atoms/ui/Select";
+import { Input } from "@/components/atoms/ui/Input";
+import { MOCK_USER, SKILL_LEVEL_COLORS, SKILL_LEVEL_LABELS, TECHNOLOGIES } from "@/constants";
+import type { ITechnology, SkillLevel } from "@/types";
 
 const categories = [
   { id: 'all', label: 'All' },
@@ -26,7 +27,7 @@ const categories = [
 export default function Skills() {
   const [skills, setSkills] = useState<Record<string, SkillLevel>>(() => {
     const initial: Record<string, SkillLevel> = {};
-    mockUser.skills.forEach(skill => {
+    MOCK_USER.skills.forEach((skill) => {
       initial[skill.technologyId] = skill.level;
     });
     return initial;
@@ -35,11 +36,11 @@ export default function Skills() {
   const [searchQuery, setSearchQuery] = useState('');
 
   const handleSkillChange = (techId: string, level: SkillLevel) => {
-    setSkills(prev => ({ ...prev, [techId]: level }));
+    setSkills((prev) => ({ ...prev, [techId]: level }));
   };
 
-  const filteredTechnologies = technologies.filter(tech => {
-    const matchesCategory = selectedCategory === 'all' || tech.category === selectedCategory;
+  const filteredTechnologies = TECHNOLOGIES.filter((tech) => {
+    const matchesCategory = selectedCategory === "all" || tech.category === selectedCategory;
     const matchesSearch = tech.name.toLowerCase().includes(searchQuery.toLowerCase());
     return matchesCategory && matchesSearch;
   });
@@ -119,7 +120,7 @@ export default function Skills() {
 }
 
 interface SkillCardProps {
-  technology: Technology;
+  technology: ITechnology;
   level: SkillLevel;
   onLevelChange: (level: SkillLevel) => void;
   index: number;
@@ -139,10 +140,10 @@ function SkillCard({ technology, level, onLevelChange, index }: SkillCardProps) 
           <h3 className="font-medium text-sm truncate">{technology.name}</h3>
           {level && (
             <Badge 
-              variant={skillLevelColors[level] as any}
+              variant={SKILL_LEVEL_COLORS[level]}
               className="text-[10px] mt-1"
             >
-              {skillLevelLabels[level]}
+              {SKILL_LEVEL_LABELS[level]}
             </Badge>
           )}
         </div>
