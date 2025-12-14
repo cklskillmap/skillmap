@@ -1,7 +1,7 @@
-import type { SkillLevel } from "@/types/technology";
+import type { SkillLevel } from "@/types/skill";
 
 export interface IUserSkill {
-  technologyId: string;
+  skillId: string;
   level: SkillLevel;
 }
 

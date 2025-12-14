@@ -12,7 +12,36 @@ export type Database = {
   };
   public: {
     Tables: {
-      [_ in never]: never;
+      skills: {
+        Row: {
+          category: Database["public"]["Enums"]["skill_category"];
+          color: string;
+          created_at: string;
+          icon: string;
+          id: string;
+          name: string;
+          updated_at: string;
+        };
+        Insert: {
+          category: Database["public"]["Enums"]["skill_category"];
+          color: string;
+          created_at?: string;
+          icon: string;
+          id: string;
+          name: string;
+          updated_at?: string;
+        };
+        Update: {
+          category?: Database["public"]["Enums"]["skill_category"];
+          color?: string;
+          created_at?: string;
+          icon?: string;
+          id?: string;
+          name?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
     };
     Views: {
       [_ in never]: never;
@@ -21,7 +50,14 @@ export type Database = {
       [_ in never]: never;
     };
     Enums: {
-      [_ in never]: never;
+      skill_category:
+        | "frontend"
+        | "backend"
+        | "mobile"
+        | "cloud"
+        | "database"
+        | "tools"
+        | "language";
     };
     CompositeTypes: {
       [_ in never]: never;
@@ -138,6 +174,8 @@ export type CompositeTypes<
 
 export const Constants = {
   public: {
-    Enums: {},
+    Enums: {
+      skill_category: ["frontend", "backend", "mobile", "cloud", "database", "tools", "language"],
+    },
   },
 } as const;

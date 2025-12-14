@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Search, Sparkles, Zap } from "lucide-react";
 
 import { Badge } from "@/components/atoms/ui/Badge";
@@ -11,8 +11,9 @@ import {
   SelectValue,
 } from "@/components/atoms/ui/Select";
 import { Input } from "@/components/atoms/ui/Input";
-import { MOCK_USER, SKILL_LEVEL_COLORS, SKILL_LEVEL_LABELS, TECHNOLOGIES } from "@/constants";
-import type { ITechnology, SkillLevel } from "@/types";
+import { MOCK_USER, SKILL_LEVEL_COLORS, SKILL_LEVEL_LABELS } from "@/constants";
+import { useSkills } from "@/hooks";
+import type { ISkill, SkillLevel } from "@/types";
 
 const categories = [
   { id: 'all', label: 'All' },
@@ -25,30 +26,56 @@ const categories = [
 ];
 
 export default function Skills() {
-  const [skills, setSkills] = useState<Record<string, SkillLevel>>(() => {
+  const { skills: availableSkills, loading: skillsLoading, error: skillsError } = useSkills();
+  const [skillLevels, setSkillLevels] = useState<Record<string, SkillLevel>>(() => {
     const initial: Record<string, SkillLevel> = {};
     MOCK_USER.skills.forEach((skill) => {
-      initial[skill.technologyId] = skill.level;
+      initial[skill.skillId] = skill.level;
     });
     return initial;
   });
   const [selectedCategory, setSelectedCategory] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
 
-  const handleSkillChange = (techId: string, level: SkillLevel) => {
-    setSkills((prev) => ({ ...prev, [techId]: level }));
+  const handleSkillChange = (skillId: string, level: SkillLevel) => {
+    setSkillLevels((prev) => ({ ...prev, [skillId]: level }));
   };
 
-  const filteredTechnologies = TECHNOLOGIES.filter((tech) => {
-    const matchesCategory = selectedCategory === "all" || tech.category === selectedCategory;
-    const matchesSearch = tech.name.toLowerCase().includes(searchQuery.toLowerCase());
-    return matchesCategory && matchesSearch;
-  });
+  const filteredSkills = useMemo(
+    () =>
+      availableSkills.filter((skill) => {
+        const matchesCategory = selectedCategory === "all" || skill.category === selectedCategory;
+        const matchesSearch = skill.name.toLowerCase().includes(searchQuery.toLowerCase());
+        return matchesCategory && matchesSearch;
+      }),
+    [availableSkills, selectedCategory, searchQuery],
+  );
 
-  const getSkillLevel = (techId: string): SkillLevel => skills[techId] || null;
+  const getSkillLevel = (skillId: string): SkillLevel => skillLevels[skillId] || null;
 
-  const masteredCount = Object.values(skills).filter(l => l === 'expert' || l === 'good').length;
-  const totalSkills = Object.values(skills).filter(l => l && l !== 'notInterested').length;
+  const masteredCount = useMemo(
+    () =>
+      availableSkills.reduce((count, skill) => {
+        const level = skillLevels[skill.id];
+        if (level === "expert" || level === "good") {
+          return count + 1;
+        }
+        return count;
+      }, 0),
+    [availableSkills, skillLevels],
+  );
+
+  const totalSkills = useMemo(
+    () =>
+      availableSkills.reduce((count, skill) => {
+        const level = skillLevels[skill.id];
+        if (level && level !== "notInterested") {
+          return count + 1;
+        }
+        return count;
+      }, 0),
+    [availableSkills, skillLevels],
+  );
 
   return (
     <div className="space-y-6 animate-fade-in">
@@ -98,35 +125,51 @@ export default function Skills() {
       </div>
 
       {/* Skills Grid */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
-        {filteredTechnologies.map((tech, index) => (
-          <SkillCard
-            key={tech.id}
-            technology={tech}
-            level={getSkillLevel(tech.id)}
-            onLevelChange={(level) => handleSkillChange(tech.id, level)}
-            index={index}
-          />
-        ))}
-      </div>
-
-      {filteredTechnologies.length === 0 && (
+      {skillsLoading && (
         <div className="text-center py-12">
-          <p className="text-muted-foreground">No technologies found</p>
+          <p className="text-muted-foreground">Loading skills...</p>
         </div>
+      )}
+
+      {skillsError && !skillsLoading && (
+        <div className="text-center py-12">
+          <p className="text-destructive">Unable to load skills: {skillsError}</p>
+        </div>
+      )}
+
+      {!skillsLoading && !skillsError && (
+        <>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
+            {filteredSkills.map((skill, index) => (
+              <SkillCard
+                key={skill.id}
+                skill={skill}
+                level={getSkillLevel(skill.id)}
+                onLevelChange={(level) => handleSkillChange(skill.id, level)}
+                index={index}
+              />
+            ))}
+          </div>
+
+          {filteredSkills.length === 0 && (
+            <div className="text-center py-12">
+              <p className="text-muted-foreground">No skills found</p>
+            </div>
+          )}
+        </>
       )}
     </div>
   );
 }
 
 interface SkillCardProps {
-  technology: ITechnology;
+  skill: ISkill;
   level: SkillLevel;
   onLevelChange: (level: SkillLevel) => void;
   index: number;
 }
 
-function SkillCard({ technology, level, onLevelChange, index }: SkillCardProps) {
+function SkillCard({ skill, level, onLevelChange, index }: SkillCardProps) {
   return (
     <div 
       className="skill-card glass-card p-4 group"
@@ -134,10 +177,10 @@ function SkillCard({ technology, level, onLevelChange, index }: SkillCardProps) 
     >
       <div className="flex items-center gap-3 mb-3">
         <div className="w-10 h-10 rounded-lg bg-secondary/80 flex items-center justify-center text-xl group-hover:scale-110 transition-transform">
-          {technology.icon}
+          {skill.icon}
         </div>
         <div className="flex-1 min-w-0">
-          <h3 className="font-medium text-sm truncate">{technology.name}</h3>
+          <h3 className="font-medium text-sm truncate">{skill.name}</h3>
           {level && (
             <Badge 
               variant={SKILL_LEVEL_COLORS[level]}

@@ -1,6 +1,6 @@
 export type SkillLevel = "expert" | "good" | "beginner" | "interested" | "notInterested" | null;
 
-export interface ITechnology {
+export interface ISkill {
   id: string;
   name: string;
   icon: string;

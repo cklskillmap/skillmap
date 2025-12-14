@@ -1,2 +1,2 @@
 export * from "./mockUser";
-export * from "./technologies";
+export * from "./skills";

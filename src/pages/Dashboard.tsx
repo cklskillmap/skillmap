@@ -3,16 +3,19 @@ import { Flame, Target, Trophy, Zap } from "lucide-react";
 
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/atoms/ui/Avatar";
 import { Badge } from "@/components/atoms/ui/Badge";
-import { MOCK_USER, TECHNOLOGIES } from "@/constants";
+import { MOCK_USER } from "@/constants";
+import { useSkills } from "@/hooks";
 
 export default function Dashboard() {
   const navigate = useNavigate();
+  const { skills: availableSkills, loading: skillsLoading, error: skillsError } = useSkills();
   
   const expertSkills = MOCK_USER.skills.filter((s) => s.level === "expert").length;
   const goodSkills = MOCK_USER.skills.filter((s) => s.level === "good").length;
   const totalMastered = expertSkills + goodSkills;
-  const xpProgress = Math.round((totalMastered / TECHNOLOGIES.length) * 100);
-  const level = Math.floor(xpProgress / 10) + 1;
+  const skillCount = availableSkills.length;
+  const xpProgress = skillCount > 0 ? Math.min(100, Math.round((totalMastered / skillCount) * 100)) : 0;
+  const level = Math.max(1, Math.floor(xpProgress / 10) + 1);
   
   const unlockedAchievements = MOCK_USER.achievements.filter((a) => a.unlocked);
 
@@ -52,6 +55,9 @@ export default function Dashboard() {
               <div className="xp-bar h-3">
                 <div className="xp-bar-fill" style={{ width: `${xpProgress}%` }} />
               </div>
+              {skillsError && !skillsLoading && (
+                <p className="text-xs text-destructive mt-2">Unable to load skills: {skillsError}</p>
+              )}
             </div>
           </div>
         </div>

@@ -1,2 +1,2 @@
-export * from "./technology";
+export * from "./skill";
 export * from "./user";
