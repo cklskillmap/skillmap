@@ -1,20 +1,20 @@
 import { useNavigate } from "react-router-dom";
-import { Flame, Target, Trophy } from "lucide-react";
+import { Flame, Target, Trophy, Zap } from "lucide-react";
 
 import { AchievementsSection } from "@/components/organisms/AchievementsSection";
 import { PlayerCard } from "@/components/organisms/PlayerCard";
 import { StatCard } from "@/components/molecules/StatCard";
 import { useAuth } from "@/hooks/useAuth";
-import { useAutoSyncAchievements, useSkills, useUserProfile } from "@/hooks";
+import { useAutoSyncAchievements, useLevelProgress, useLevels, useLevelTitle, useSkills, useUserProfile } from "@/hooks";
 
 export default function Dashboard() {
   const navigate = useNavigate();
   const { user } = useAuth();
   const { skills: availableSkills, loading: skillsLoading, error: skillsError } = useSkills();
   const { data: profile, isLoading: profileLoading, error: profileError } = useUserProfile(user?.id);
+  const { data: levels } = useLevels();
 
   const profileName = profile?.name ?? (user?.user_metadata.full_name as string | undefined) ?? user?.email ?? "Player";
-  const profileTitle = profile?.title ?? (profile?.role === "manager" ? "Manager" : "Engineer");
   const profileAvatar =
     profile?.avatar ?? (user?.user_metadata.picture as string | undefined) ?? (user?.user_metadata.avatar_url as string | undefined) ?? undefined;
 
@@ -22,9 +22,16 @@ export default function Dashboard() {
   const expertSkills = userSkills.filter((s) => s.level === "expert").length;
   const goodSkills = userSkills.filter((s) => s.level === "good").length;
   const totalMastered = expertSkills + goodSkills;
-  const skillCount = availableSkills.length;
-  const xpProgress = skillCount > 0 ? Math.min(100, Math.round((totalMastered / skillCount) * 100)) : 0;
-  const level = Math.max(1, Math.floor(xpProgress / 10) + 1);
+
+  // Use database-driven XP and level calculation
+  const totalXp = profile?.totalXp ?? 0;
+  const levelProgress = useLevelProgress(totalXp, levels);
+  const level = levelProgress.currentLevel;
+  const xpProgress = levelProgress.progressPercentage;
+  
+  // Get the level title from the database (e.g., "Senior", "Expert", etc.)
+  const levelTitle = useLevelTitle(level, levels);
+  const profileTitle = profile?.title ?? levelTitle ?? (profile?.role === "manager" ? "Manager" : "Engineer");
 
   const unlockedAchievements = (profile?.achievements ?? []).filter((a) => a.unlocked);
 
@@ -66,10 +73,13 @@ export default function Dashboard() {
         avatarUrl={profileAvatar}
         level={level}
         xpProgress={xpProgress}
+        totalXp={totalXp}
+        xpForNextLevel={levelProgress.xpForNextLevel}
+        xpInCurrentLevel={levelProgress.xpInCurrentLevel}
         skillsError={skillsError}
       />
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-4">
         <StatCard
           value={<span className="gradient-text">{totalMastered}</span>}
           label="Skills Mastered"
@@ -89,6 +99,12 @@ export default function Dashboard() {
           label="Achievements"
           icon={<Trophy className="h-6 w-6 text-warning" />}
           toneClass="bg-warning/20"
+        />
+        <StatCard
+          value={<span className="text-primary">{totalXp.toLocaleString()}</span>}
+          label="Total XP"
+          icon={<Zap className="h-6 w-6 text-primary" />}
+          toneClass="bg-primary/20"
         />
       </div>
 

@@ -14,6 +14,7 @@ const categories = [
   { id: 'mobile', label: 'Mobile' },
   { id: 'cloud', label: 'Cloud' },
   { id: 'database', label: 'Database' },
+  { id: 'tools', label: 'Tools' },
   { id: 'language', label: 'Languages' },
 ];
 
@@ -80,6 +81,19 @@ export default function Skills() {
     );
   };
 
+  const categoriesForFilter = useMemo(() => {
+    const existingIds = new Set(categories.map((c) => c.id));
+    const extraIds = Array.from(new Set(allSkills.map((s) => s.category))).filter((id) => !existingIds.has(id));
+    const extraCategories = extraIds.map((id) => ({
+      id,
+      label: id
+        .split("-")
+        .map((p) => p.charAt(0).toUpperCase() + p.slice(1))
+        .join(" "),
+    }));
+    return [...categories, ...extraCategories];
+  }, [allSkills, categories]);
+
   const filteredSkills = useMemo(
     () =>
       allSkills.filter((skill) => {
@@ -93,7 +107,7 @@ export default function Skills() {
   const groupedSkills = useMemo(() => {
     const groups: Record<string, ISkill[]> = {};
     
-    categories.forEach(cat => {
+    categoriesForFilter.forEach(cat => {
       const categorySkills = filteredSkills
         .filter(skill => skill.category === cat.id)
         .sort((a, b) => a.name.localeCompare(b.name));
@@ -104,7 +118,7 @@ export default function Skills() {
     });
     
     return groups;
-  }, [filteredSkills]);
+  }, [filteredSkills, categoriesForFilter]);
 
   const getSkillLevel = (skillId: string): SkillLevel => skillLevels[skillId] || null;
 
@@ -142,7 +156,7 @@ export default function Skills() {
       />
 
       <SkillsFilters
-        categories={categories}
+        categories={categoriesForFilter}
         selectedCategory={selectedCategory}
         onCategoryChange={setSelectedCategory}
         searchQuery={searchQuery}
@@ -167,7 +181,7 @@ export default function Skills() {
       {!skillsLoading && !profileLoading && !skillsError && !profileError && (
         <>
           <SkillsGrid
-            categories={categories}
+            categories={categoriesForFilter}
             groupedSkills={groupedSkills}
             getSkillLevel={getSkillLevel}
             onLevelChange={handleSkillChange}

@@ -87,6 +87,7 @@ export type Database = {
           icon: string
           id: string
           title: string
+          xp_value: number
         }
         Insert: {
           created_at?: string
@@ -94,6 +95,7 @@ export type Database = {
           icon: string
           id: string
           title: string
+          xp_value?: number
         }
         Update: {
           created_at?: string
@@ -101,6 +103,28 @@ export type Database = {
           icon?: string
           id?: string
           title?: string
+          xp_value?: number
+        }
+        Relationships: []
+      }
+      levels: {
+        Row: {
+          created_at: string
+          level: number
+          min_xp: number
+          title: string | null
+        }
+        Insert: {
+          created_at?: string
+          level: number
+          min_xp: number
+          title?: string | null
+        }
+        Update: {
+          created_at?: string
+          level?: number
+          min_xp?: number
+          title?: string | null
         }
         Relationships: []
       }
@@ -165,6 +189,13 @@ export type Database = {
             referencedRelation: "users"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "user_achievements_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "user_xp_summary"
+            referencedColumns: ["user_id"]
+          },
         ]
       }
       user_skills: {
@@ -204,6 +235,13 @@ export type Database = {
             referencedRelation: "users"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "user_skills_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "user_xp_summary"
+            referencedColumns: ["user_id"]
+          },
         ]
       }
       users: {
@@ -218,6 +256,7 @@ export type Database = {
           name: string
           role: Database["public"]["Enums"]["user_role"]
           title: string | null
+          total_xp: number
           updated_at: string
         }
         Insert: {
@@ -231,6 +270,7 @@ export type Database = {
           name: string
           role?: Database["public"]["Enums"]["user_role"]
           title?: string | null
+          total_xp?: number
           updated_at?: string
         }
         Update: {
@@ -244,16 +284,118 @@ export type Database = {
           name?: string
           role?: Database["public"]["Enums"]["user_role"]
           title?: string | null
+          total_xp?: number
           updated_at?: string
         }
         Relationships: []
       }
+      xp_config: {
+        Row: {
+          created_at: string
+          description: string | null
+          id: string
+          updated_at: string
+          xp_value: number
+        }
+        Insert: {
+          created_at?: string
+          description?: string | null
+          id: string
+          updated_at?: string
+          xp_value: number
+        }
+        Update: {
+          created_at?: string
+          description?: string | null
+          id?: string
+          updated_at?: string
+          xp_value?: number
+        }
+        Relationships: []
+      }
+      xp_events: {
+        Row: {
+          created_at: string
+          id: string
+          metadata: Json
+          source_id: string | null
+          source_type: Database["public"]["Enums"]["xp_source_type"]
+          user_id: string
+          xp_amount: number
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          metadata?: Json
+          source_id?: string | null
+          source_type: Database["public"]["Enums"]["xp_source_type"]
+          user_id: string
+          xp_amount: number
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          metadata?: Json
+          source_id?: string | null
+          source_type?: Database["public"]["Enums"]["xp_source_type"]
+          user_id?: string
+          xp_amount?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "xp_events_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "xp_events_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "user_xp_summary"
+            referencedColumns: ["user_id"]
+          },
+        ]
+      }
     }
     Views: {
-      [_ in never]: never
+      user_xp_summary: {
+        Row: {
+          current_level: number | null
+          progress_percentage: number | null
+          total_xp: number | null
+          user_id: string | null
+          xp_for_next_level: number | null
+          xp_in_current_level: number | null
+        }
+        Relationships: []
+      }
     }
     Functions: {
-      [_ in never]: never
+      calculate_level_from_xp: {
+        Args: {
+          p_xp: number
+        }
+        Returns: number
+      }
+      calculate_user_total_xp: {
+        Args: {
+          p_user_id: string
+        }
+        Returns: number
+      }
+      get_level_progress: {
+        Args: {
+          p_xp: number
+        }
+        Returns: {
+          current_level: number
+          xp_in_current_level: number
+          xp_for_next_level: number
+          progress_percentage: number
+        }[]
+      }
     }
     Enums: {
       achievement_rule_type:
@@ -278,6 +420,12 @@ export type Database = {
         | "interested"
         | "notInterested"
       user_role: "engineer" | "manager"
+      xp_source_type:
+        | "skill_rating"
+        | "achievement_unlock"
+        | "daily_login"
+        | "challenge_complete"
+        | "bonus"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -433,6 +581,13 @@ export const Constants = {
         "notInterested",
       ],
       user_role: ["engineer", "manager"],
+      xp_source_type: [
+        "skill_rating",
+        "achievement_unlock",
+        "daily_login",
+        "challenge_complete",
+        "bonus",
+      ],
     },
   },
 } as const

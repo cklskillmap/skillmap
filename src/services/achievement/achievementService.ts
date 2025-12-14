@@ -13,7 +13,9 @@ import type {
   SpecificSkillsConfig,
   TotalSkillsConfig,
 } from "@/types/achievement";
+import type { IXpGainResult } from "@/types/xp";
 import { supabaseClient } from "@/services/supabase/supabaseClient";
+import { recordAchievementXp, getAchievementXpValue } from "@/services/xp/xpService";
 
 /**
  * Skill level hierarchy for comparison (higher index = higher proficiency)
@@ -109,12 +111,12 @@ export async function getUserAchievements(userId: string): Promise<{
 }
 
 /**
- * Award an achievement to a user
+ * Award an achievement to a user and record XP
  */
 export async function awardAchievement(
   userId: string,
   achievementId: string
-): Promise<{ success: boolean; error: Error | null }> {
+): Promise<{ success: boolean; error: Error | null; xpResult?: IXpGainResult | null }> {
   const { error } = await supabaseClient.from("user_achievements").upsert(
     {
       user_id: userId,
@@ -128,18 +130,22 @@ export async function awardAchievement(
     return { success: false, error };
   }
 
-  return { success: true, error: null };
+  // Record XP gain for the achievement
+  const xpValue = await getAchievementXpValue(achievementId);
+  const xpResult = await recordAchievementXp(userId, achievementId, xpValue);
+
+  return { success: true, error: null, xpResult };
 }
 
 /**
- * Award multiple achievements to a user in a batch
+ * Award multiple achievements to a user in a batch and record XP
  */
 export async function awardAchievements(
   userId: string,
   achievementIds: string[]
-): Promise<{ success: boolean; error: Error | null }> {
+): Promise<{ success: boolean; error: Error | null; xpResults: IXpGainResult[] }> {
   if (achievementIds.length === 0) {
-    return { success: true, error: null };
+    return { success: true, error: null, xpResults: [] };
   }
 
   const records = achievementIds.map((achievementId) => ({
@@ -153,10 +159,20 @@ export async function awardAchievements(
     .upsert(records, { onConflict: "user_id,achievement_id" });
 
   if (error) {
-    return { success: false, error };
+    return { success: false, error, xpResults: [] };
   }
 
-  return { success: true, error: null };
+  // Record XP for each achievement
+  const xpResults: IXpGainResult[] = [];
+  for (const achievementId of achievementIds) {
+    const xpValue = await getAchievementXpValue(achievementId);
+    const xpResult = await recordAchievementXp(userId, achievementId, xpValue);
+    if (xpResult) {
+      xpResults.push(xpResult);
+    }
+  }
+
+  return { success: true, error: null, xpResults };
 }
 
 /**
@@ -365,6 +381,7 @@ export async function syncAchievements(
   allSkills: ISkill[]
 ): Promise<{
   newAchievements: string[];
+  xpResults: IXpGainResult[];
   error: Error | null;
 }> {
   // Get currently unlocked achievements
@@ -372,7 +389,7 @@ export async function syncAchievements(
     await getUserAchievements(userId);
 
   if (fetchError) {
-    return { newAchievements: [], error: fetchError };
+    return { newAchievements: [], xpResults: [], error: fetchError };
   }
 
   const alreadyUnlocked = new Set(currentAchievements.map((a) => a.achievementId));
@@ -385,21 +402,21 @@ export async function syncAchievements(
   );
 
   if (checkError) {
-    return { newAchievements: [], error: checkError };
+    return { newAchievements: [], xpResults: [], error: checkError };
   }
 
   if (newlyEarned.length === 0) {
-    return { newAchievements: [], error: null };
+    return { newAchievements: [], xpResults: [], error: null };
   }
 
-  // Award the new achievements
-  const { error: awardError } = await awardAchievements(userId, newlyEarned);
+  // Award the new achievements (this now also records XP)
+  const { error: awardError, xpResults } = await awardAchievements(userId, newlyEarned);
 
   if (awardError) {
-    return { newAchievements: [], error: awardError };
+    return { newAchievements: [], xpResults: [], error: awardError };
   }
 
-  return { newAchievements: newlyEarned, error: null };
+  return { newAchievements: newlyEarned, xpResults, error: null };
 }
 
 /**

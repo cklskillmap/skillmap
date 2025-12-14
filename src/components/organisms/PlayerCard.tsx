@@ -9,10 +9,25 @@ interface PlayerCardProps {
   avatarUrl?: string;
   level: number;
   xpProgress: number;
+  totalXp?: number;
+  xpForNextLevel?: number;
+  xpInCurrentLevel?: number;
   skillsError?: string | null;
 }
 
-export function PlayerCard({ name, title, avatarUrl, level, xpProgress, skillsError }: PlayerCardProps) {
+export function PlayerCard({ 
+  name, 
+  title, 
+  avatarUrl, 
+  level, 
+  xpProgress, 
+  totalXp,
+  xpForNextLevel,
+  xpInCurrentLevel,
+  skillsError 
+}: PlayerCardProps) {
+  const showDetailedXp = totalXp !== undefined && xpForNextLevel !== undefined && xpInCurrentLevel !== undefined;
+
   return (
     <div className="glass-card p-6 neon-border">
       <div className="flex items-center gap-6">
@@ -41,11 +56,22 @@ export function PlayerCard({ name, title, avatarUrl, level, xpProgress, skillsEr
                 <Zap className="h-4 w-4 text-primary" />
                 Level {level}
               </span>
-              <span className="font-medium text-primary">{xpProgress}% XP</span>
+              {showDetailedXp ? (
+                <span className="font-medium text-primary">
+                  {xpInCurrentLevel} / {xpForNextLevel} XP
+                </span>
+              ) : (
+                <span className="font-medium text-primary">{xpProgress}% XP</span>
+              )}
             </div>
             <div className="xp-bar h-3">
               <div className="xp-bar-fill" style={{ width: `${xpProgress}%` }} />
             </div>
+            {showDetailedXp && (
+              <p className="mt-1 text-xs text-muted-foreground text-right">
+                Total XP: {totalXp?.toLocaleString()}
+              </p>
+            )}
             {skillsError && (
               <p className="mt-2 text-xs text-destructive">Unable to load skills: {skillsError}</p>
             )}

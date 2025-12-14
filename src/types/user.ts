@@ -18,4 +18,5 @@ export interface IUser {
   skills: IUserSkill[];
   achievements?: IAchievementWithStatus[];
   joinedAt?: string | null;
+  totalXp: number;
 }

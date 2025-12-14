@@ -44,9 +44,11 @@ export function useSyncAchievements(userId?: string) {
     onSuccess: async (result) => {
       if (!userId) return;
 
-      // Invalidate achievements query to refresh the list
+      // Invalidate achievements and XP queries to refresh the list
       queryClient.invalidateQueries({ queryKey: ["achievements", userId] });
       queryClient.invalidateQueries({ queryKey: ["user-profile", userId] });
+      queryClient.invalidateQueries({ queryKey: ["user-xp", userId] });
+      queryClient.invalidateQueries({ queryKey: ["xp-events", userId] });
 
       // Show toast notifications for newly earned achievements
       if (result.newAchievements.length > 0) {
@@ -58,6 +60,17 @@ export function useSyncAchievements(userId?: string) {
               description: `${achievement.icon} ${achievement.title}`,
             });
           }
+        }
+      }
+
+      // Show level up notifications
+      if (result.xpResults && result.xpResults.length > 0) {
+        const levelUps = result.xpResults.filter((r) => r.leveledUp);
+        for (const levelUp of levelUps) {
+          toast({
+            title: `🎉 Level Up!`,
+            description: `You reached level ${levelUp.newLevel}!`,
+          });
         }
       }
     },
