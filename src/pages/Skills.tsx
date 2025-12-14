@@ -27,6 +27,7 @@ export default function Skills() {
 
   const [skillLevels, setSkillLevels] = useState<Record<string, SkillLevel>>({});
   const [localSkills, setLocalSkills] = useState<ISkill[]>([]);
+  const [pendingSkills, setPendingSkills] = useState<Record<string, boolean>>({});
 
   const isManager = profile?.role === "manager";
 
@@ -36,11 +37,13 @@ export default function Skills() {
 
   useEffect(() => {
     if (!profile) return;
-    const initial: Record<string, SkillLevel> = {};
-    profile.skills.forEach((skill) => {
-      initial[skill.skillId] = skill.level;
+    setSkillLevels((prev) => {
+      const merged: Record<string, SkillLevel> = { ...prev };
+      profile.skills.forEach((skill) => {
+        merged[skill.skillId] = skill.level;
+      });
+      return merged;
     });
-    setSkillLevels(initial);
   }, [profile]);
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
@@ -59,21 +62,35 @@ export default function Skills() {
     // Do not persist empty or null selections
     if (!level) return;
 
+    setPendingSkills((prev) => ({ ...prev, [skillId]: true }));
+
     upsertSkill.mutate(
       { skillId, level },
       {
         onSuccess: () => {
-          // Build updated user skills list for achievement sync
-          const updatedSkillLevels = { ...skillLevels, [skillId]: level };
-          const userSkills = Object.entries(updatedSkillLevels)
-            .filter(([, lvl]) => lvl !== null)
-            .map(([id, lvl]) => ({ skillId: id, level: lvl }));
-          
-          // Sync achievements after skill update
-          syncAchievements.mutate({ userSkills, allSkills });
+          setPendingSkills((prev) => {
+            const { [skillId]: _, ...rest } = prev;
+            return rest;
+          });
+
+          setSkillLevels((prev) => {
+            const updatedSkillLevels = { ...prev, [skillId]: level };
+            const userSkills = Object.entries(updatedSkillLevels)
+              .filter(([, lvl]) => lvl !== null)
+              .map(([id, lvl]) => ({ skillId: id, level: lvl }));
+
+            // Sync achievements after skill update
+            syncAchievements.mutate({ userSkills, allSkills });
+
+            return updatedSkillLevels;
+          });
         },
         onError: (err) => {
           setSkillLevels((prev) => ({ ...prev, [skillId]: previousLevel }));
+          setPendingSkills((prev) => {
+            const { [skillId]: _, ...rest } = prev;
+            return rest;
+          });
           const message = err instanceof Error ? err.message : "Failed to save skill level";
           toast.error(message);
         },
@@ -185,6 +202,7 @@ export default function Skills() {
             groupedSkills={groupedSkills}
             getSkillLevel={getSkillLevel}
             onLevelChange={handleSkillChange}
+            pendingSkills={pendingSkills}
           />
 
           {Object.keys(groupedSkills).length === 0 && (

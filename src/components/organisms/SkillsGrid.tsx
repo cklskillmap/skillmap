@@ -6,9 +6,10 @@ interface SkillsGridProps {
   groupedSkills: Record<string, ISkill[]>;
   getSkillLevel: (skillId: string) => SkillLevel;
   onLevelChange: (skillId: string, level: SkillLevel) => void;
+  pendingSkills: Record<string, boolean>;
 }
 
-export function SkillsGrid({ categories, groupedSkills, getSkillLevel, onLevelChange }: SkillsGridProps) {
+export function SkillsGrid({ categories, groupedSkills, getSkillLevel, onLevelChange, pendingSkills }: SkillsGridProps) {
   return (
     <div className="space-y-8">
       {categories
@@ -24,6 +25,7 @@ export function SkillsGrid({ categories, groupedSkills, getSkillLevel, onLevelCh
                   level={getSkillLevel(skill.id)}
                   onLevelChange={(level) => onLevelChange(skill.id, level)}
                   index={index}
+                  isPending={Boolean(pendingSkills[skill.id])}
                 />
               ))}
             </div>
