@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import type { Session, User } from "@supabase/supabase-js";
 
-import { authService } from "@/services";
+import { authService, userService } from "@/services";
 
 interface IAuthContext {
   user: User | null;
@@ -48,6 +48,23 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       subscription?.unsubscribe();
     };
   }, []);
+
+  useEffect(() => {
+    if (!user?.id) return;
+
+    let active = true;
+
+    userService
+      .syncProfileFromAuth(user)
+      .catch((err) => {
+        if (!active) return;
+        console.error("Failed to sync user profile", err);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [user]);
 
   const signInWithGoogle = useCallback(() => authService.signInWithGoogle(), []);
   const signOut = useCallback(() => authService.signOut(), []);

@@ -42,6 +42,87 @@ export type Database = {
         };
         Relationships: [];
       };
+      user_skills: {
+        Row: {
+          created_at: string;
+          level: Database["public"]["Enums"]["skill_level"];
+          skill_id: string;
+          updated_at: string;
+          user_id: string;
+        };
+        Insert: {
+          created_at?: string;
+          level?: Database["public"]["Enums"]["skill_level"];
+          skill_id: string;
+          updated_at?: string;
+          user_id: string;
+        };
+        Update: {
+          created_at?: string;
+          level?: Database["public"]["Enums"]["skill_level"];
+          skill_id?: string;
+          updated_at?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "user_skills_skill_id_fkey";
+            columns: ["skill_id"];
+            isOneToOne: false;
+            referencedRelation: "skills";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "user_skills_user_id_fkey";
+            columns: ["user_id"];
+            isOneToOne: false;
+            referencedRelation: "users";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      users: {
+        Row: {
+          avatar: string | null;
+          created_at: string;
+          email: string;
+          id: string;
+          joined_at: string | null;
+          last_project: string | null;
+          most_used_tech: string | null;
+          name: string;
+          role: Database["public"]["Enums"]["user_role"];
+          title: string | null;
+          updated_at: string;
+        };
+        Insert: {
+          avatar?: string | null;
+          created_at?: string;
+          email: string;
+          id: string;
+          joined_at?: string | null;
+          last_project?: string | null;
+          most_used_tech?: string | null;
+          name: string;
+          role?: Database["public"]["Enums"]["user_role"];
+          title?: string | null;
+          updated_at?: string;
+        };
+        Update: {
+          avatar?: string | null;
+          created_at?: string;
+          email?: string;
+          id?: string;
+          joined_at?: string | null;
+          last_project?: string | null;
+          most_used_tech?: string | null;
+          name?: string;
+          role?: Database["public"]["Enums"]["user_role"];
+          title?: string | null;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
     };
     Views: {
       [_ in never]: never;
@@ -58,6 +139,8 @@ export type Database = {
         | "database"
         | "tools"
         | "language";
+      skill_level: "expert" | "good" | "beginner" | "interested" | "notInterested";
+      user_role: "engineer" | "manager";
     };
     CompositeTypes: {
       [_ in never]: never;
@@ -176,6 +259,8 @@ export const Constants = {
   public: {
     Enums: {
       skill_category: ["frontend", "backend", "mobile", "cloud", "database", "tools", "language"],
+      skill_level: ["expert", "good", "beginner", "interested", "notInterested"],
+      user_role: ["engineer", "manager"],
     },
   },
 } as const;

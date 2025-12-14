@@ -1,5 +1,6 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Search, Sparkles, Zap } from "lucide-react";
+import { toast } from "sonner";
 
 import { Badge } from "@/components/atoms/ui/Badge";
 import { Button } from "@/components/atoms/ui/Button";
@@ -11,8 +12,9 @@ import {
   SelectValue,
 } from "@/components/atoms/ui/Select";
 import { Input } from "@/components/atoms/ui/Input";
-import { MOCK_USER, SKILL_LEVEL_COLORS, SKILL_LEVEL_LABELS } from "@/constants";
-import { useSkills } from "@/hooks";
+import { SKILL_LEVEL_COLORS, SKILL_LEVEL_LABELS } from "@/constants";
+import { useAuth } from "@/hooks/useAuth";
+import { useSkills, useUpsertUserSkill, useUserProfile } from "@/hooks";
 import type { ISkill, SkillLevel } from "@/types";
 
 const categories = [
@@ -27,18 +29,39 @@ const categories = [
 
 export default function Skills() {
   const { skills: availableSkills, loading: skillsLoading, error: skillsError } = useSkills();
-  const [skillLevels, setSkillLevels] = useState<Record<string, SkillLevel>>(() => {
+  const { user } = useAuth();
+  const { data: profile, isLoading: profileLoading, error: profileError } = useUserProfile(user?.id);
+  const upsertSkill = useUpsertUserSkill(user?.id);
+
+  const [skillLevels, setSkillLevels] = useState<Record<string, SkillLevel>>({});
+
+  useEffect(() => {
+    if (!profile) return;
     const initial: Record<string, SkillLevel> = {};
-    MOCK_USER.skills.forEach((skill) => {
+    profile.skills.forEach((skill) => {
       initial[skill.skillId] = skill.level;
     });
-    return initial;
-  });
+    setSkillLevels(initial);
+  }, [profile]);
   const [selectedCategory, setSelectedCategory] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
 
   const handleSkillChange = (skillId: string, level: SkillLevel) => {
+    if (!user?.id) return;
+
+    const previousLevel = skillLevels[skillId] ?? null;
     setSkillLevels((prev) => ({ ...prev, [skillId]: level }));
+
+    upsertSkill.mutate(
+      { skillId, level },
+      {
+        onError: (err) => {
+          setSkillLevels((prev) => ({ ...prev, [skillId]: previousLevel }));
+          const message = err instanceof Error ? err.message : "Failed to save skill level";
+          toast.error(message);
+        },
+      },
+    );
   };
 
   const filteredSkills = useMemo(
@@ -125,19 +148,21 @@ export default function Skills() {
       </div>
 
       {/* Skills Grid */}
-      {skillsLoading && (
+      {(skillsLoading || profileLoading) && (
         <div className="text-center py-12">
           <p className="text-muted-foreground">Loading skills...</p>
         </div>
       )}
 
-      {skillsError && !skillsLoading && (
+      {(skillsError || profileError) && !skillsLoading && !profileLoading && (
         <div className="text-center py-12">
-          <p className="text-destructive">Unable to load skills: {skillsError}</p>
+          <p className="text-destructive">
+            Unable to load skills: {skillsError ?? profileError?.message}
+          </p>
         </div>
       )}
 
-      {!skillsLoading && !skillsError && (
+      {!skillsLoading && !profileLoading && !skillsError && !profileError && (
         <>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
             {filteredSkills.map((skill, index) => (

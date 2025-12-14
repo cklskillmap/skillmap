@@ -3,21 +3,57 @@ import { Flame, Target, Trophy, Zap } from "lucide-react";
 
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/atoms/ui/Avatar";
 import { Badge } from "@/components/atoms/ui/Badge";
-import { MOCK_USER } from "@/constants";
-import { useSkills } from "@/hooks";
+import { useAuth } from "@/hooks/useAuth";
+import { useSkills, useUserProfile } from "@/hooks";
 
 export default function Dashboard() {
   const navigate = useNavigate();
+  const { user } = useAuth();
   const { skills: availableSkills, loading: skillsLoading, error: skillsError } = useSkills();
-  
-  const expertSkills = MOCK_USER.skills.filter((s) => s.level === "expert").length;
-  const goodSkills = MOCK_USER.skills.filter((s) => s.level === "good").length;
+  const { data: profile, isLoading: profileLoading, error: profileError } = useUserProfile(user?.id);
+
+  const profileName = profile?.name ?? (user?.user_metadata.full_name as string | undefined) ?? user?.email ?? "Player";
+  const profileTitle = profile?.title ?? (profile?.role === "manager" ? "Manager" : "Engineer");
+  const profileAvatar =
+    profile?.avatar ?? (user?.user_metadata.picture as string | undefined) ?? (user?.user_metadata.avatar_url as string | undefined) ?? undefined;
+
+  const userSkills = profile?.skills ?? [];
+  const expertSkills = userSkills.filter((s) => s.level === "expert").length;
+  const goodSkills = userSkills.filter((s) => s.level === "good").length;
   const totalMastered = expertSkills + goodSkills;
   const skillCount = availableSkills.length;
   const xpProgress = skillCount > 0 ? Math.min(100, Math.round((totalMastered / skillCount) * 100)) : 0;
   const level = Math.max(1, Math.floor(xpProgress / 10) + 1);
   
-  const unlockedAchievements = MOCK_USER.achievements.filter((a) => a.unlocked);
+  const unlockedAchievements = (profile?.achievements ?? []).filter((a) => a.unlocked);
+
+  if (profileLoading || skillsLoading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-background">
+        <p className="text-muted-foreground">Loading your dashboard...</p>
+      </div>
+    );
+  }
+
+  if (profileError) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-background">
+        <div className="glass-card p-6 text-center">
+          <p className="text-destructive">Unable to load your profile: {profileError.message}</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (!profile) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-background">
+        <div className="glass-card p-6 text-center">
+          <p className="text-muted-foreground">No profile found. Please sign out and try again.</p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-8 animate-fade-in">
@@ -26,8 +62,8 @@ export default function Dashboard() {
         <div className="flex items-center gap-6">
           <div className="relative">
             <Avatar className="h-20 w-20 border-2 border-primary/50 shadow-glow">
-              <AvatarImage src={MOCK_USER.avatar} alt={MOCK_USER.name} />
-              <AvatarFallback>{MOCK_USER.name.charAt(0)}</AvatarFallback>
+              <AvatarImage src={profileAvatar} alt={profileName} />
+              <AvatarFallback>{profileName.charAt(0)}</AvatarFallback>
             </Avatar>
             <div className="absolute -bottom-2 -right-2 w-8 h-8 rounded-full bg-primary flex items-center justify-center text-sm font-bold shadow-glow">
               {level}
@@ -36,10 +72,10 @@ export default function Dashboard() {
           
           <div className="flex-1">
             <div className="flex items-center gap-3 mb-1">
-              <h1 className="text-2xl font-bold">{MOCK_USER.name}</h1>
+              <h1 className="text-2xl font-bold">{profileName}</h1>
               <Badge variant="achievement" className="text-xs">
                 <Trophy className="w-3 h-3 mr-1" />
-                {MOCK_USER.title}
+                {profileTitle}
               </Badge>
             </div>
             
@@ -96,20 +132,24 @@ export default function Dashboard() {
           <Trophy className="w-5 h-5 text-warning" />
           Achievements
         </h2>
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
-          {MOCK_USER.achievements.map((achievement, index) => (
-            <div
-              key={achievement.id}
-              className={`achievement-card ${achievement.unlocked ? 'unlocked' : 'opacity-40'}`}
-              style={{ animationDelay: `${index * 50}ms` }}
-            >
-              <div className={`text-3xl mb-2 ${achievement.unlocked ? 'animate-bounce-subtle' : 'grayscale'}`}>
-                {achievement.icon}
+        {profile.achievements && profile.achievements.length > 0 ? (
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+            {profile.achievements.map((achievement, index) => (
+              <div
+                key={achievement.id}
+                className={`achievement-card ${achievement.unlocked ? 'unlocked' : 'opacity-40'}`}
+                style={{ animationDelay: `${index * 50}ms` }}
+              >
+                <div className={`text-3xl mb-2 ${achievement.unlocked ? 'animate-bounce-subtle' : 'grayscale'}`}>
+                  {achievement.icon}
+                </div>
+                <p className="text-xs font-medium text-center leading-tight">{achievement.title}</p>
               </div>
-              <p className="text-xs font-medium text-center leading-tight">{achievement.title}</p>
-            </div>
-          ))}
-        </div>
+            ))}
+          </div>
+        ) : (
+          <div className="glass-card p-4 text-sm text-muted-foreground">No achievements yet. Keep leveling up!</div>
+        )}
       </div>
     </div>
   );

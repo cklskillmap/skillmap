@@ -1,0 +1,99 @@
+import type { User } from "@supabase/supabase-js";
+
+import type { IUser, IUserSkill, SkillLevel } from "@/types";
+import { supabaseClient } from "@/services/supabase/supabaseClient";
+
+interface UserProfileRecord {
+  id: string;
+  email: string;
+  name: string;
+  avatar: string | null;
+  role: "engineer" | "manager";
+  title: string | null;
+  last_project: string | null;
+  most_used_tech: string | null;
+  joined_at: string | null;
+  created_at: string;
+  user_skills: { skill_id: string; level: SkillLevel }[] | null;
+}
+
+function normalizeUserSkill(skill: { skill_id: string; level: SkillLevel }): IUserSkill {
+  return { skillId: skill.skill_id, level: skill.level };
+}
+
+export async function syncProfileFromAuth(user: User) {
+  const nameFromMetadata = (user.user_metadata.full_name as string | undefined)
+    ?? (user.user_metadata.name as string | undefined)
+    ?? undefined;
+  const avatarFromMetadata = (user.user_metadata.picture as string | undefined)
+    ?? (user.user_metadata.avatar_url as string | undefined)
+    ?? undefined;
+
+  const payload = {
+    id: user.id,
+    email: user.email ?? "",
+    name: nameFromMetadata ?? user.email ?? "Player",
+    avatar: avatarFromMetadata,
+    role: "engineer" as const,
+  };
+
+  const { error } = await supabaseClient.from("users").upsert(payload, { onConflict: "id" });
+  if (error) {
+    throw error;
+  }
+
+  return payload;
+}
+
+export async function getUserProfile(userId: string): Promise<IUser> {
+  const { data, error } = await supabaseClient
+    .from("users")
+    .select(
+      `
+        id,
+        email,
+        name,
+        avatar,
+        role,
+        title,
+        last_project,
+        most_used_tech,
+        joined_at,
+        created_at,
+        user_skills ( skill_id, level )
+      `,
+    )
+    .eq("id", userId)
+    .single();
+
+  if (error || !data) {
+    throw error ?? new Error("User not found");
+  }
+
+  const record = data as unknown as UserProfileRecord;
+  const skills = (record.user_skills ?? []).map(normalizeUserSkill);
+
+  return {
+    id: record.id,
+    email: record.email,
+    name: record.name,
+    avatar: record.avatar,
+    role: record.role,
+    title: record.title,
+    lastProject: record.last_project,
+    mostUsedTech: record.most_used_tech,
+    joinedAt: record.joined_at ?? record.created_at,
+    skills,
+    achievements: [],
+  };
+}
+
+export async function upsertUserSkill(userId: string, skillId: string, level: SkillLevel) {
+  const { error } = await supabaseClient
+    .from("user_skills")
+    .upsert({ user_id: userId, skill_id: skillId, level }, { onConflict: "user_id,skill_id" });
+
+  if (error) {
+    throw error;
+  }
+}
