@@ -18,7 +18,6 @@ import { useSkills, useUpsertUserSkill, useUserProfile } from "@/hooks";
 import type { ISkill, SkillLevel } from "@/types";
 
 const categories = [
-  { id: 'all', label: 'All' },
   { id: 'frontend', label: 'Frontend' },
   { id: 'backend', label: 'Backend' },
   { id: 'mobile', label: 'Mobile' },
@@ -43,7 +42,7 @@ export default function Skills() {
     });
     setSkillLevels(initial);
   }, [profile]);
-  const [selectedCategory, setSelectedCategory] = useState('all');
+  const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
 
   const handleSkillChange = (skillId: string, level: SkillLevel) => {
@@ -67,12 +66,28 @@ export default function Skills() {
   const filteredSkills = useMemo(
     () =>
       availableSkills.filter((skill) => {
-        const matchesCategory = selectedCategory === "all" || skill.category === selectedCategory;
+        const matchesCategory = !selectedCategory || skill.category === selectedCategory;
         const matchesSearch = skill.name.toLowerCase().includes(searchQuery.toLowerCase());
         return matchesCategory && matchesSearch;
       }),
     [availableSkills, selectedCategory, searchQuery],
   );
+
+  const groupedSkills = useMemo(() => {
+    const groups: Record<string, ISkill[]> = {};
+    
+    categories.forEach(cat => {
+      const categorySkills = filteredSkills
+        .filter(skill => skill.category === cat.id)
+        .sort((a, b) => a.name.localeCompare(b.name));
+      
+      if (categorySkills.length > 0) {
+        groups[cat.id] = categorySkills;
+      }
+    });
+    
+    return groups;
+  }, [filteredSkills]);
 
   const getSkillLevel = (skillId: string): SkillLevel => skillLevels[skillId] || null;
 
@@ -133,6 +148,14 @@ export default function Skills() {
           />
         </div>
         <div className="flex gap-2 flex-wrap">
+          <Button
+            variant={selectedCategory === null ? 'default' : 'ghost'}
+            size="sm"
+            onClick={() => setSelectedCategory(null)}
+            className={selectedCategory === null ? 'shadow-glow' : ''}
+          >
+            All
+          </Button>
           {categories.map(category => (
             <Button
               key={category.id}
@@ -164,19 +187,30 @@ export default function Skills() {
 
       {!skillsLoading && !profileLoading && !skillsError && !profileError && (
         <>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
-            {filteredSkills.map((skill, index) => (
-              <SkillCard
-                key={skill.id}
-                skill={skill}
-                level={getSkillLevel(skill.id)}
-                onLevelChange={(level) => handleSkillChange(skill.id, level)}
-                index={index}
-              />
-            ))}
+          <div className="space-y-8">
+            {categories
+              .filter(cat => groupedSkills[cat.id])
+              .map((category) => (
+                <div key={category.id}>
+                  <h2 className="text-lg font-semibold mb-4 text-foreground/90">
+                    {category.label}
+                  </h2>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
+                    {groupedSkills[category.id].map((skill, index) => (
+                      <SkillCard
+                        key={skill.id}
+                        skill={skill}
+                        level={getSkillLevel(skill.id)}
+                        onLevelChange={(level) => handleSkillChange(skill.id, level)}
+                        index={index}
+                      />
+                    ))}
+                  </div>
+                </div>
+              ))}
           </div>
 
-          {filteredSkills.length === 0 && (
+          {Object.keys(groupedSkills).length === 0 && (
             <div className="text-center py-12">
               <p className="text-muted-foreground">No skills found</p>
             </div>
