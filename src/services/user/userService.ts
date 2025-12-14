@@ -37,7 +37,23 @@ export async function syncProfileFromAuth(user: User) {
     role: "engineer" as const,
   };
 
-  const { error } = await supabaseClient.from("users").upsert(payload, { onConflict: "id" });
+  // Only create a profile if it doesn't already exist. We avoid updating
+  // an existing profile so we don't overwrite user-customized fields.
+  const { data: existing, error: selectError } = await supabaseClient
+    .from("users")
+    .select("id")
+    .eq("id", user.id)
+    .limit(1);
+
+  if (selectError) {
+    throw selectError;
+  }
+
+  if (existing && (existing as any[]).length > 0) {
+    return payload;
+  }
+
+  const { error } = await supabaseClient.from("users").insert(payload);
   if (error) {
     throw error;
   }
@@ -88,7 +104,7 @@ export async function getUserProfile(userId: string): Promise<IUser> {
   };
 }
 
-export async function upsertUserSkill(userId: string, skillId: string, level: SkillLevel) {
+export async function upsertUserSkill(userId: string, skillId: string, level: Exclude<SkillLevel, null>) {
   const { error } = await supabaseClient
     .from("user_skills")
     .upsert({ user_id: userId, skill_id: skillId, level }, { onConflict: "user_id,skill_id" });

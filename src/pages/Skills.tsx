@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Search, Sparkles, Zap } from "lucide-react";
 import { toast } from "sonner";
 
@@ -12,6 +12,7 @@ import {
   SelectValue,
 } from "@/components/atoms/ui/Select";
 import { Input } from "@/components/atoms/ui/Input";
+import { CreateSkillModal } from "@/components/molecules/CreateSkillModal";
 import { SKILL_LEVEL_COLORS, SKILL_LEVEL_LABELS } from "@/constants";
 import { useAuth } from "@/hooks/useAuth";
 import { useSkills, useUpsertUserSkill, useUserProfile } from "@/hooks";
@@ -33,6 +34,13 @@ export default function Skills() {
   const upsertSkill = useUpsertUserSkill(user?.id);
 
   const [skillLevels, setSkillLevels] = useState<Record<string, SkillLevel>>({});
+  const [localSkills, setLocalSkills] = useState<ISkill[]>([]);
+
+  const isManager = profile?.role === "manager";
+
+  const handleSkillCreated = useCallback((newSkill: ISkill) => {
+    setLocalSkills((prev) => [...prev, newSkill]);
+  }, []);
 
   useEffect(() => {
     if (!profile) return;
@@ -45,11 +53,19 @@ export default function Skills() {
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
 
+  const allSkills = useMemo(
+    () => [...availableSkills, ...localSkills],
+    [availableSkills, localSkills],
+  );
+
   const handleSkillChange = (skillId: string, level: SkillLevel) => {
     if (!user?.id) return;
 
     const previousLevel = skillLevels[skillId] ?? null;
     setSkillLevels((prev) => ({ ...prev, [skillId]: level }));
+
+    // Do not persist empty or null selections
+    if (!level) return;
 
     upsertSkill.mutate(
       { skillId, level },
@@ -65,12 +81,12 @@ export default function Skills() {
 
   const filteredSkills = useMemo(
     () =>
-      availableSkills.filter((skill) => {
+      allSkills.filter((skill) => {
         const matchesCategory = !selectedCategory || skill.category === selectedCategory;
         const matchesSearch = skill.name.toLowerCase().includes(searchQuery.toLowerCase());
         return matchesCategory && matchesSearch;
       }),
-    [availableSkills, selectedCategory, searchQuery],
+    [allSkills, selectedCategory, searchQuery],
   );
 
   const groupedSkills = useMemo(() => {
@@ -93,26 +109,26 @@ export default function Skills() {
 
   const masteredCount = useMemo(
     () =>
-      availableSkills.reduce((count, skill) => {
+      allSkills.reduce((count, skill) => {
         const level = skillLevels[skill.id];
         if (level === "expert" || level === "good") {
           return count + 1;
         }
         return count;
       }, 0),
-    [availableSkills, skillLevels],
+    [allSkills, skillLevels],
   );
 
   const totalSkills = useMemo(
     () =>
-      availableSkills.reduce((count, skill) => {
+      allSkills.reduce((count, skill) => {
         const level = skillLevels[skill.id];
         if (level && level !== "notInterested") {
           return count + 1;
         }
         return count;
       }, 0),
-    [availableSkills, skillLevels],
+    [allSkills, skillLevels],
   );
 
   return (
@@ -129,10 +145,15 @@ export default function Skills() {
           </p>
         </div>
         
-        <div className="flex items-center gap-2 text-sm">
-          <Zap className="w-4 h-4 text-primary" />
-          <span className="text-muted-foreground">Progress:</span>
-          <span className="font-bold gradient-text">{masteredCount}/{totalSkills}</span>
+        <div className="flex items-center gap-4">
+          <div className="flex items-center gap-2 text-sm">
+            <Zap className="w-4 h-4 text-primary" />
+            <span className="text-muted-foreground">Progress:</span>
+            <span className="font-bold gradient-text">{masteredCount}/{totalSkills}</span>
+          </div>
+          {isManager && (
+            <CreateSkillModal onSkillCreated={handleSkillCreated} />
+          )}
         </div>
       </div>
 

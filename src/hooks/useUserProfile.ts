@@ -16,7 +16,7 @@ export function useUpsertUserSkill(userId?: string) {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: ({ skillId, level }: { skillId: string; level: SkillLevel }) => {
+    mutationFn: ({ skillId, level }: { skillId: string; level: Exclude<SkillLevel, null> }) => {
       if (!userId) throw new Error("Missing user id");
       return userService.upsertUserSkill(userId, skillId, level);
     },
