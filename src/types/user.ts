@@ -1,17 +1,9 @@
 import type { SkillLevel } from "@/types/skill";
+import type { IAchievementWithStatus } from "@/types/achievement";
 
 export interface IUserSkill {
   skillId: string;
   level: SkillLevel;
-}
-
-export interface IAchievement {
-  id: string;
-  title: string;
-  description: string;
-  icon: string;
-  unlocked: boolean;
-  unlockedAt?: string;
 }
 
 export interface IUser {
@@ -24,6 +16,6 @@ export interface IUser {
   lastProject?: string | null;
   mostUsedTech?: string | null;
   skills: IUserSkill[];
-  achievements?: IAchievement[];
+  achievements?: IAchievementWithStatus[];
   joinedAt?: string | null;
 }

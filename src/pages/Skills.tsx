@@ -1,21 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Search, Sparkles, Zap } from "lucide-react";
 import { toast } from "sonner";
 
-import { Badge } from "@/components/atoms/ui/Badge";
-import { Button } from "@/components/atoms/ui/Button";
-import { 
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/atoms/ui/Select";
-import { Input } from "@/components/atoms/ui/Input";
-import { CreateSkillModal } from "@/components/molecules/CreateSkillModal";
-import { SKILL_LEVEL_COLORS, SKILL_LEVEL_LABELS } from "@/constants";
+import { SkillsFilters } from "@/components/molecules/SkillsFilters";
+import { SkillsGrid } from "@/components/organisms/SkillsGrid";
+import { SkillsHeader } from "@/components/organisms/SkillsHeader";
 import { useAuth } from "@/hooks/useAuth";
-import { useSkills, useUpsertUserSkill, useUserProfile } from "@/hooks";
+import { useSkills, useUpsertUserSkill, useUserProfile, useSyncAchievements } from "@/hooks";
 import type { ISkill, SkillLevel } from "@/types";
 
 const categories = [
@@ -32,6 +22,7 @@ export default function Skills() {
   const { user } = useAuth();
   const { data: profile, isLoading: profileLoading, error: profileError } = useUserProfile(user?.id);
   const upsertSkill = useUpsertUserSkill(user?.id);
+  const syncAchievements = useSyncAchievements(user?.id);
 
   const [skillLevels, setSkillLevels] = useState<Record<string, SkillLevel>>({});
   const [localSkills, setLocalSkills] = useState<ISkill[]>([]);
@@ -70,6 +61,16 @@ export default function Skills() {
     upsertSkill.mutate(
       { skillId, level },
       {
+        onSuccess: () => {
+          // Build updated user skills list for achievement sync
+          const updatedSkillLevels = { ...skillLevels, [skillId]: level };
+          const userSkills = Object.entries(updatedSkillLevels)
+            .filter(([, lvl]) => lvl !== null)
+            .map(([id, lvl]) => ({ skillId: id, level: lvl }));
+          
+          // Sync achievements after skill update
+          syncAchievements.mutate({ userSkills, allSkills });
+        },
         onError: (err) => {
           setSkillLevels((prev) => ({ ...prev, [skillId]: previousLevel }));
           const message = err instanceof Error ? err.message : "Failed to save skill level";
@@ -133,63 +134,20 @@ export default function Skills() {
 
   return (
     <div className="space-y-6 animate-fade-in">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold flex items-center gap-2">
-            <Sparkles className="w-6 h-6 text-primary" />
-            Skills Matrix
-          </h1>
-          <p className="text-muted-foreground text-sm mt-1">
-            Rate your proficiency to level up
-          </p>
-        </div>
-        
-        <div className="flex items-center gap-4">
-          <div className="flex items-center gap-2 text-sm">
-            <Zap className="w-4 h-4 text-primary" />
-            <span className="text-muted-foreground">Progress:</span>
-            <span className="font-bold gradient-text">{masteredCount}/{totalSkills}</span>
-          </div>
-          {isManager && (
-            <CreateSkillModal onSkillCreated={handleSkillCreated} />
-          )}
-        </div>
-      </div>
+      <SkillsHeader
+        masteredCount={masteredCount}
+        totalSkills={totalSkills}
+        isManager={isManager}
+        onSkillCreated={handleSkillCreated}
+      />
 
-      {/* Filters */}
-      <div className="flex flex-col sm:flex-row gap-3">
-        <div className="relative flex-1 max-w-xs">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-          <Input
-            placeholder="Search..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="pl-9 bg-secondary/50 border-border/50"
-          />
-        </div>
-        <div className="flex gap-2 flex-wrap">
-          <Button
-            variant={selectedCategory === null ? 'default' : 'ghost'}
-            size="sm"
-            onClick={() => setSelectedCategory(null)}
-            className={selectedCategory === null ? 'shadow-glow' : ''}
-          >
-            All
-          </Button>
-          {categories.map(category => (
-            <Button
-              key={category.id}
-              variant={selectedCategory === category.id ? 'default' : 'ghost'}
-              size="sm"
-              onClick={() => setSelectedCategory(category.id)}
-              className={selectedCategory === category.id ? 'shadow-glow' : ''}
-            >
-              {category.label}
-            </Button>
-          ))}
-        </div>
-      </div>
+      <SkillsFilters
+        categories={categories}
+        selectedCategory={selectedCategory}
+        onCategoryChange={setSelectedCategory}
+        searchQuery={searchQuery}
+        onSearchQueryChange={setSearchQuery}
+      />
 
       {/* Skills Grid */}
       {(skillsLoading || profileLoading) && (
@@ -208,110 +166,20 @@ export default function Skills() {
 
       {!skillsLoading && !profileLoading && !skillsError && !profileError && (
         <>
-          <div className="space-y-8">
-            {categories
-              .filter(cat => groupedSkills[cat.id])
-              .map((category) => (
-                <div key={category.id}>
-                  <h2 className="text-lg font-semibold mb-4 text-foreground/90">
-                    {category.label}
-                  </h2>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
-                    {groupedSkills[category.id].map((skill, index) => (
-                      <SkillCard
-                        key={skill.id}
-                        skill={skill}
-                        level={getSkillLevel(skill.id)}
-                        onLevelChange={(level) => handleSkillChange(skill.id, level)}
-                        index={index}
-                      />
-                    ))}
-                  </div>
-                </div>
-              ))}
-          </div>
+          <SkillsGrid
+            categories={categories}
+            groupedSkills={groupedSkills}
+            getSkillLevel={getSkillLevel}
+            onLevelChange={handleSkillChange}
+          />
 
           {Object.keys(groupedSkills).length === 0 && (
-            <div className="text-center py-12">
+            <div className="py-12 text-center">
               <p className="text-muted-foreground">No skills found</p>
             </div>
           )}
         </>
       )}
-    </div>
-  );
-}
-
-interface SkillCardProps {
-  skill: ISkill;
-  level: SkillLevel;
-  onLevelChange: (level: SkillLevel) => void;
-  index: number;
-}
-
-function SkillCard({ skill, level, onLevelChange, index }: SkillCardProps) {
-  return (
-    <div 
-      className="skill-card glass-card p-4 group"
-      style={{ animationDelay: `${index * 30}ms` }}
-    >
-      <div className="flex items-center gap-3 mb-3">
-        <div className="w-10 h-10 rounded-lg bg-secondary/80 flex items-center justify-center text-xl group-hover:scale-110 transition-transform">
-          {skill.icon}
-        </div>
-        <div className="flex-1 min-w-0">
-          <h3 className="font-medium text-sm truncate">{skill.name}</h3>
-          {level && (
-            <Badge 
-              variant={SKILL_LEVEL_COLORS[level]}
-              className="text-[10px] mt-1"
-            >
-              {SKILL_LEVEL_LABELS[level]}
-            </Badge>
-          )}
-        </div>
-      </div>
-
-      <Select
-        value={level || ''}
-        onValueChange={(value) => onLevelChange(value as SkillLevel)}
-      >
-        <SelectTrigger className="w-full h-8 text-xs bg-secondary/50 border-border/50">
-          <SelectValue placeholder="Select level" />
-        </SelectTrigger>
-        <SelectContent>
-          <SelectItem value="expert">
-            <span className="flex items-center gap-2">
-              <span className="w-2 h-2 rounded-full bg-gradient-to-r from-primary to-accent" />
-              Expert
-            </span>
-          </SelectItem>
-          <SelectItem value="good">
-            <span className="flex items-center gap-2">
-              <span className="w-2 h-2 rounded-full bg-cyan" />
-              Good
-            </span>
-          </SelectItem>
-          <SelectItem value="beginner">
-            <span className="flex items-center gap-2">
-              <span className="w-2 h-2 rounded-full bg-success" />
-              Beginner
-            </span>
-          </SelectItem>
-          <SelectItem value="interested">
-            <span className="flex items-center gap-2">
-              <span className="w-2 h-2 rounded-full bg-warning" />
-              Interested
-            </span>
-          </SelectItem>
-          <SelectItem value="notInterested">
-            <span className="flex items-center gap-2">
-              <span className="w-2 h-2 rounded-full bg-muted-foreground" />
-              Not Interested
-            </span>
-          </SelectItem>
-        </SelectContent>
-      </Select>
     </div>
   );
 }

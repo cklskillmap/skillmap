@@ -1,0 +1,170 @@
+---
+alwaysApply: true
+---
+
+# Global Project Rules
+
+This document defines the architectural, structural, and design pattern rules that must be followed throughout the Vite + React + TypeScript project.
+
+## Architectural Boundaries and Dependency Rules
+
+### Dependency Direction
+
+- **Unidirectional flow**: Components → Hooks → Services/Utils → External APIs
+- **Layer isolation**: Each layer only knows the layer immediately below it
+- **No inversion**: External APIs should not be called directly from components or hooks
+- **Dependency abstraction**: External libraries should be encapsulated in adapters/services when necessary
+
+### Separation Principles
+
+- **UI Components**: Presentation only, no complex business logic
+- **Hooks**: Orchestration, side effects, coordination between components and services
+- **Services/Utils**: Pure business logic, API calls, data transformations
+- **Adapters**: Encapsulation of external libraries to facilitate replacement
+
+## Folder and Module Structure Conventions
+
+### Global Structure (`src/`)
+
+```
+src/
+├── components/          # Reusable component library (Atomic Design)
+├── hooks/              # Shared hooks
+├── services/           # Services and API calls
+├── utils/              # Pure utility functions
+├── types/              # Shared TypeScript types
+├── constants/          # Global constants
+├── config/             # Configurations (theme, env vars)
+├── assets/             # Static assets (images, icons)
+└── pages/              # Application pages
+```
+
+### Naming Conventions
+
+- **Folders**: kebab-case (e.g., `user-profile`, `auth-service`)
+- **Component files**: PascalCase (e.g., `Button.tsx`, `UserCard.tsx`)
+- **Utility files**: camelCase (e.g., `dateUtils.ts`, `apiClient.ts`)
+- **Hooks**: camelCase with `use` prefix (e.g., `useAuth.ts`, `useFormValidation.ts`)
+- **Types/Interfaces**: PascalCase with `I` prefix for interfaces (e.g., `IButtonProps`, `IUser`)
+- **Constants**: UPPER_SNAKE_CASE (e.g., `API_BASE_URL`, `MAX_RETRY_ATTEMPTS`)
+
+## Design Patterns
+
+### Container/Presentational Pattern
+
+- **Container Components**: Contain logic, hooks, state, side effects. Responsibilities: Orchestration, hook calls, state management, navigation. Should not render complex JSX; delegate to presentational components.
+- **Presentational Components**: Pure presentation components. Responsibilities: Rendering, receive props, no business logic. Reusable and testable. May have local state only for UI (e.g., `isOpen`, `isHovered`).
+
+### Compound Components
+
+- Use when components need to share implicit state
+- Example: `Form` with `Form.Input`, `Form.Button`, `Form.Label`
+- Child components access parent context through composition
+- Implementation via `Object.assign` or nested subcomponents
+
+### Custom Hooks
+
+- Encapsulate reusable logic and side effects
+- Naming: always with `use` prefix
+- Return typed objects when appropriate
+- Should not render UI or contain styles
+
+### Higher-Order Components (HOC) and Render Props
+
+- Use when necessary, but prefer hooks when possible
+- HOCs for cross-cutting logic (e.g., authentication, permissions)
+- Render props for sharing complex logic between components
+
+## Atomic Design for UI Components
+
+### Structure (`src/components/`)
+
+```
+components/
+├── atoms/              # Basic indivisible elements
+├── molecules/          # Atom combinations
+├── organisms/          # Complex components
+└── templates/         # Reusable page templates (optional)
+```
+
+### Rules by Level
+
+#### Atoms (`components/atoms/`)
+
+- Basic and indivisible components (e.g., `Button`, `Input`, `Typography`, `Avatar`, `Icon`)
+- No dependencies on other UI components
+- Simple and explicit props (maximum ~5 props)
+- No business logic, presentation only
+
+#### Molecules (`components/molecules/`)
+
+- Combinations of 2+ atoms with specific purpose (e.g., `LabeledInput`, `Dialog`, `Card`, `SearchBar`)
+- May use atoms and other molecules
+- May have local UI state (e.g., `isExpanded`, `isFocused`)
+- Encapsulate common usage patterns
+
+#### Organisms (`components/organisms/`)
+
+- Complex components combining molecules and atoms (e.g., `Form`, `Table`, `Navigation`, `DataGrid`)
+- May have more complex presentation logic
+- May use presentation hooks (not business hooks)
+- Should not contain API calls or business logic
+
+## Global Tooling and Workflow Constraints
+
+### Imports and TypeScript
+
+- **Path Aliases**: Configure aliases in `vite.config.ts` to avoid deep relative imports
+- **Absolute imports**: Prefer absolute imports using aliases (e.g., `@/components/Button`)
+- **Barrel exports**: Use `index.ts` to facilitate module imports
+- **Strict typing**: Keep `strict: true` in configurations
+- **Interfaces vs Types**: Use `interface` for objects/extensions, `type` for unions/intersections
+- **Avoid `any`**: Always prefer specific types or `unknown` when necessary
+
+### Styling, Testing, and Quality
+
+#### Tailwind CSS
+
+- **Utility-first**: Use Tailwind utility classes directly in JSX/TSX. Prefer utilities over custom CSS
+- **Custom classes**: Only create custom CSS for complex animations/keyframes or third-party library overrides
+- **Design Tokens**: Extend Tailwind theme in `tailwind.config.js` for colors, spacing, typography, breakpoints
+- **Responsive**: Use mobile-first approach with Tailwind responsive prefixes (`sm:`, `md:`, `lg:`, `xl:`, `2xl:`)
+- **Class organization**: Group utilities logically: layout → spacing → typography → colors → effects → responsive
+- **Avoid inline styles**: Prefer Tailwind utilities. Use inline styles only for truly dynamic values
+
+#### Testing
+
+- **Testing**: Organize tests next to components or in `__tests__/`. Naming: `*.test.tsx` or `*.spec.tsx`
+- **Component testing**: Test behavior and logic, not Tailwind class names. Use `data-testid` for selectors
+
+#### Code Quality
+
+- **ESLint/Prettier**: Follow configured rules. Use `prettier-plugin-tailwindcss` for automatic class sorting
+- **Pre-commit hooks**: Use when available to ensure quality
+
+## Composition Rules
+
+### Components
+
+- **Maximum ~5 props**: If more, consider composition or subcomponents
+- **Avoid complex boolean flags**: Prefer composition when flags significantly change behavior
+- **Separation of concerns**: Split components >150 lines or with >2 responsibilities
+- **Typed props**: Always use TypeScript to type props
+
+### Hooks
+
+- **Single responsibility**: Each hook should have a clear responsibility
+- **Typed returns**: Return typed objects when appropriate
+- **No UI**: Hooks should not render UI or contain styles
+- **Reusability**: Extract reusable logic into custom hooks
+
+### Services and Utils
+
+- **Pure functions when possible**: Prefer pure functions for data transformations
+- **Separation of concerns**: Separate API calls, validations, transformations
+- **Error handling**: Implement consistent error handling
+- **Typing**: Maintain strong typing in all functions
+
+## Module Sharing Rules
+
+When using something from another module, consider: **Component** → Move to `components/` if reusable; **Hook** → Evaluate moving to `hooks/` if shared; **Service/Util** → Evaluate moving to `services/` or `utils/` if global; **Type** → Move to `types/` if shared. Always prioritize maintainability and clear responsibilities over convenience.

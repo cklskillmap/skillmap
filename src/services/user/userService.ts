@@ -1,6 +1,7 @@
 import type { User } from "@supabase/supabase-js";
 
 import type { IUser, IUserSkill, SkillLevel } from "@/types";
+import type { IAchievementWithStatus } from "@/types/achievement";
 import { supabaseClient } from "@/services/supabase/supabaseClient";
 
 interface UserProfileRecord {
@@ -15,6 +16,14 @@ interface UserProfileRecord {
   joined_at: string | null;
   created_at: string;
   user_skills: { skill_id: string; level: SkillLevel }[] | null;
+  user_achievements: { achievement_id: string; unlocked_at: string }[] | null;
+}
+
+interface AchievementRecord {
+  id: string;
+  title: string;
+  description: string;
+  icon: string;
 }
 
 function normalizeUserSkill(skill: { skill_id: string; level: SkillLevel }): IUserSkill {
@@ -62,6 +71,7 @@ export async function syncProfileFromAuth(user: User) {
 }
 
 export async function getUserProfile(userId: string): Promise<IUser> {
+  // Fetch user profile with skills and achievements
   const { data, error } = await supabaseClient
     .from("users")
     .select(
@@ -76,7 +86,8 @@ export async function getUserProfile(userId: string): Promise<IUser> {
         most_used_tech,
         joined_at,
         created_at,
-        user_skills ( skill_id, level )
+        user_skills ( skill_id, level ),
+        user_achievements ( achievement_id, unlocked_at )
       `,
     )
     .eq("id", userId)
@@ -89,6 +100,37 @@ export async function getUserProfile(userId: string): Promise<IUser> {
   const record = data as unknown as UserProfileRecord;
   const skills = (record.user_skills ?? []).map(normalizeUserSkill);
 
+  // Fetch achievement details for user's unlocked achievements
+  const unlockedAchievementIds = (record.user_achievements ?? []).map(
+    (ua) => ua.achievement_id
+  );
+  
+  let achievements: IAchievementWithStatus[] = [];
+  
+  // Fetch all achievements to build the complete list with status
+  const { data: allAchievements } = await supabaseClient
+    .from("achievements")
+    .select("id, title, description, icon")
+    .order("id");
+
+  if (allAchievements) {
+    const unlockedMap = new Map(
+      (record.user_achievements ?? []).map((ua) => [ua.achievement_id, ua.unlocked_at])
+    );
+
+    achievements = (allAchievements as AchievementRecord[]).map((achievement) => {
+      const unlockedAt = unlockedMap.get(achievement.id);
+      return {
+        id: achievement.id,
+        title: achievement.title,
+        description: achievement.description,
+        icon: achievement.icon,
+        unlocked: unlockedAt !== undefined,
+        unlockedAt,
+      };
+    });
+  }
+
   return {
     id: record.id,
     email: record.email,
@@ -100,7 +142,7 @@ export async function getUserProfile(userId: string): Promise<IUser> {
     mostUsedTech: record.most_used_tech,
     joinedAt: record.joined_at ?? record.created_at,
     skills,
-    achievements: [],
+    achievements,
   };
 }
 
